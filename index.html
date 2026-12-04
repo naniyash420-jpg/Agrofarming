@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgroFarming</title>
+    <link rel="stylesheet" href="styles.css">
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background-color: #f1f8e9;
+            background-image:
+                linear-gradient(rgba(241, 248, 233, 0.62), rgba(241, 248, 233, 0.72)),
+                url("assets/backgrounds/farm-field.jpg");
+            background-position: center;
+            background-size: cover;
+            background-attachment: fixed;
+            background-repeat: no-repeat;
+            text-align: center;
+        }
+
+        header {
+            background: #237a36;
+            color: white;
+            padding: 25px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 32px;
+        }
+
+        .container {
+            padding: 30px 15px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            margin: 20px auto;
+            max-width: 350px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px #ccc;
+        }
+
+        button {
+            background: #237a36;
+            color: white;
+            padding: 13px 25px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        .language-picker {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin: 0 auto 20px;
+        }
+
+        .language-picker select {
+            width: auto;
+            min-width: 150px;
+            padding: 10px;
+            border: 1px solid #bbb;
+            border-radius: 6px;
+            font-size: 16px;
+        }
+
+        @media (max-width: 640px) {
+            body {
+                background-attachment: scroll;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>🌱 AgroFarming</h1>
+        <p>Connecting Farmers and Workers</p>
+    </header>
+
+    <div class="container">
+
+        <div class="language-picker">
+            <label for="siteLanguage">Language:</label>
+            <select id="siteLanguage" aria-label="Choose language">
+                <option value="en">English</option>
+                <option value="hi">हिन्दी</option>
+                <option value="te">తెలుగు</option>
+                <option value="ta">தமிழ்</option>
+                <option value="kn">ಕನ್ನಡ</option>
+                <option value="ml">മലയാളം</option>
+            </select>
+        </div>
+
+        <h2>Welcome to AgroFarming</h2>
+        <p>Find agricultural workers easily.</p>
+
+        <div class="card">
+            <h2>👨‍🌾 Farmer</h2>
+            <p>Find workers for your farm.</p>
+            <a href="farmer-login.html">
+                <button>Farmer Login</button>
+            </a>
+        </div>
+
+        <div class="card">
+            <h2>👷 Worker</h2>
+            <p>Find agricultural work near you.</p>
+            <a href="worker-login.html">
+                <button>Worker Login</button>
+            </a>
+        </div>
+
+        <div class="card">
+            <h2>🏪 Pesticide Shop</h2>
+            <p>Register your shop or manage products and delivery requests.</p>
+            <a href="shop-register.html">
+                <button>Register Shop</button>
+            </a>
+            <a href="shop-login.html">
+                <button>Shop Login</button>
+            </a>
+        </div>
+
+        <div class="card">
+            <h2>🧑‍🌾 Agriculture Officer</h2>
+            <p>Review farm services and manage Officer access.</p>
+            <a href="officer-login.html">
+                <button>Officer Login</button>
+            </a>
+        </div>
+
+    </div>
+
+    <script src="i18n.js"></script>
+</body>
+</html>

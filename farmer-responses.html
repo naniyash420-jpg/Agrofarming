@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Worker Responses - AgroFarming</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="api-base.js"></script>
+</head>
+<body>
+
+    <h1>🌾 AgroFarming</h1>
+    <h2>Worker Responses</h2>
+
+    <div id="responsesList">
+        <p>Loading worker responses...</p>
+    </div>
+
+    <script>
+    async function loadResponses() {
+        const farmerId = localStorage.getItem("farmerId");
+        const list = document.getElementById("responsesList");
+
+        if (!farmerId) {
+            list.textContent = "Please login as a farmer first.";
+            return;
+        }
+
+        try {
+            const response = await fetch(
+                window.AGROFARMING_API_BASE + "/api/jobs/farmer/" + farmerId
+            );
+
+            const jobs = await response.json();
+
+            if (!response.ok) {
+                list.textContent = jobs.message || "Unable to load responses.";
+                return;
+            }
+
+            list.innerHTML = "";
+
+            if (jobs.length === 0) {
+                list.textContent = "You have not posted any jobs yet.";
+                return;
+            }
+
+            jobs.forEach(job => {
+                const card = document.createElement("div");
+
+                const title = document.createElement("h3");
+                title.textContent = job.workTitle;
+
+                const price = document.createElement("p");
+                price.textContent = "Offered Price: ₹" + job.offeredPrice;
+
+                const status = document.createElement("p");
+                status.textContent = "Job Status: " + job.status;
+
+                const heading = document.createElement("h4");
+                heading.textContent = "Worker Responses:";
+
+                card.append(title, price, status, heading);
+
+                if (!job.workerResponses ||
+                    job.workerResponses.length === 0) {
+                    const message = document.createElement("p");
+                    message.textContent = "No workers have responded yet.";
+                    card.appendChild(message);
+                } else {
+                    job.workerResponses.forEach(item => {
+                        const worker = item.workerId;
+
+                        const details = document.createElement("p");
+
+                        if (worker) {
+                            details.textContent =
+                                "Name: " + worker.name +
+                                " | Mobile: " + worker.mobile +
+                                " | Decision: " + item.decision;
+                        } else {
+                            details.textContent =
+                                "Worker response: " + item.decision;
+                        }
+
+                        card.appendChild(details);
+                    });
+                }
+
+                list.appendChild(card);
+            });
+
+        } catch (error) {
+            list.textContent = "Unable to connect to server.";
+        }
+    }
+
+    loadResponses();
+    </script>
+    <a href="farmer-dashboard.html">
+        view worker responses
+    </a>
+
+    <script src="i18n.js"></script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: agrofarming
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm --prefix backend ci
+    startCommand: npm --prefix backend start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGO_URI
+        sync: false
+      - key: OFFICER_AUTH_SECRET
+        generateValue: true
+      - key: OFFICER_BOOTSTRAP_KEY
+        sync: false
+      - key: OFFICER_ACCESS_CODE
+        sync: false
+      - key: DATA_GOV_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

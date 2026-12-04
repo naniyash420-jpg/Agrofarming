@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Book Workers - AgroFarming</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <h1>🌾 AgroFarming</h1>
+    <h2>Book Agricultural Workers</h2>
+
+    <form>
+        <label>Work Type:</label><br>
+        <select required>
+            <option value="">Select Work</option>
+            <option>Harvesting</option>
+            <option>Planting</option>
+            <option>Tractor Driving</option>
+            <option>Spraying</option>
+            <option>Land Preparation</option>
+        </select>
+        <br><br>
+
+        <label>Work Location:</label><br>
+        <input type="text" placeholder="Enter village" required>
+        <br><br>
+
+        <label>Work Date:</label><br>
+        <input type="date" required>
+        <br><br>
+
+        <label>Number of Workers:</label><br>
+        <input type="number" min="1" required>
+        <br><br>
+
+        <label>Offer Price (₹):</label><br>
+        <input type="number" min="1" placeholder="Enter your offer" required>
+        <br><br>
+
+        <label>Additional Details:</label><br>
+        <textarea placeholder="Describe the work"></textarea>
+        <br><br>
+
+        <button type="submit">Post Work Request</button>
+
+    </form>
+
+    <script src="i18n.js"></script>
+</body>
+</html>

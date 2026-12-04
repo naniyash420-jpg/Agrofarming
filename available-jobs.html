@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Available Jobs - AgroFarming</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="api-base.js"></script>
+</head>
+<body>
+
+    <h1>🌾 AgroFarming</h1>
+    <h2>Available Agricultural Jobs</h2>
+
+    <p>Taking you to the worker dashboard...</p>
+
+    <script>
+async function loadJobs() {
+    try {
+        const response = await fetch(
+            window.AGROFARMING_API_BASE + "/api/jobs/all"
+        );
+
+        const jobs = await response.json();
+        const jobsList = document.getElementById("jobsList");
+
+        jobsList.innerHTML = "";
+
+        if (jobs.length === 0) {
+            jobsList.textContent = "No jobs available right now.";
+            return;
+        }
+
+        jobs.forEach(job => {
+            const card = document.createElement("div");
+
+            const title = document.createElement("h3");
+            title.textContent = job.workTitle;
+
+            const description = document.createElement("p");
+            description.textContent = job.description;
+
+            const village = document.createElement("p");
+            village.textContent = "Village: " + job.village;
+
+            const price = document.createElement("p");
+            price.textContent = "Price: ₹" + job.offeredPrice;
+
+            const type = document.createElement("p");
+            type.textContent = "Worker Type: " + job.workerType;
+
+            const acceptBtn = document.createElement("button");
+            acceptBtn.textContent = "Accept Job";
+
+            acceptBtn.onclick = () => respondToJob(job._id, "Accepted");
+
+            const rejectBtn = document.createElement("button");
+            rejectBtn.textContent = "Reject Job";
+
+            rejectBtn.onclick = () => respondToJob(job._id, "Rejected");
+
+            card.append(
+                title, description, village, price,
+                type, acceptBtn, rejectBtn
+            );
+
+            jobsList.appendChild(card);
+        });
+
+    } catch (error) {
+        document.getElementById("jobsList").textContent =
+            "Unable to load jobs.";
+    }
+}
+
+async function respondToJob(jobId, decision) {
+    const workerId = localStorage.getItem("workerId");
+
+    if (!workerId) {
+        alert("Please login as a worker first.");
+        window.location.href = window.AgroI18n.localizeUrl("worker-login.html");
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            window.AGROFARMING_API_BASE + "/api/jobs/respond/" + jobId,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ workerId, decision })
+            }
+        );
+
+        const result = await response.json();
+        alert(result.message);
+
+        if (response.ok) {
+            loadJobs();
+        }
+
+    } catch (error) {
+        alert("Unable to connect to server.");
+    }
+}
+
+loadJobs();
+</script>
+    <script src="i18n.js"></script>
+</body>
+</html>

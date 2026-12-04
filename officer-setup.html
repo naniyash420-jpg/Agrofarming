@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Admin Setup - AgroFarming</title>
+    <style>
+        body { margin: 0; padding: 24px; background: #f1f8e9; color: #263628; font-family: Arial, sans-serif; text-align: center; }
+        main { max-width: 480px; margin: 30px auto; padding: 28px; background: white; border-radius: 14px; box-shadow: 0 3px 14px #00000018; }
+        label { display: block; margin: 14px 0 6px; text-align: left; }
+        input { width: 100%; padding: 12px; box-sizing: border-box; border: 1px solid #bbb; border-radius: 7px; }
+        button { margin-top: 20px; padding: 12px 22px; border: 0; border-radius: 7px; background: #237a36; color: white; cursor: pointer; }
+        button:disabled { opacity: .65; cursor: wait; }
+        a { color: #237a36; }
+        #setupMessage { min-height: 1.5em; }
+    </style>
+    <script src="api-base.js"></script>
+</head>
+<body>
+    <h1>AgroFarming</h1>
+    <main>
+        <h2>First-time Project Admin Setup</h2>
+        <p>One Project Admin can be created. The one-time setup key must already be configured in backend/.env.</p>
+        <form id="adminSetupForm">
+            <label for="bootstrapKey">One-time Setup Key</label>
+            <input id="bootstrapKey" type="password" autocomplete="off" required>
+            <label for="name">Full Name</label>
+            <input id="name" autocomplete="name" maxlength="100" required>
+            <label for="mobile">Mobile Number</label>
+            <input id="mobile" type="tel" inputmode="numeric" autocomplete="tel"
+                   pattern="[0-9]{10}" maxlength="10" required>
+            <label for="department">Department (optional)</label>
+            <input id="department" maxlength="100">
+            <label for="password">Password (at least 8 characters)</label>
+            <input id="password" type="password" autocomplete="new-password"
+                   minlength="8" maxlength="128" required>
+            <button type="submit">Create Project Admin</button>
+        </form>
+        <p id="setupMessage" role="status" aria-live="polite"></p>
+        <p><a href="officer-login.html">Back to Officer Login</a></p>
+    </main>
+    <script>
+        document.getElementById("adminSetupForm").addEventListener("submit", async event => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const button = form.querySelector('button[type="submit"]');
+            const message = document.getElementById("setupMessage");
+            button.disabled = true;
+            message.textContent = "";
+            try {
+                const response = await fetch(window.AGROFARMING_API_BASE + "/api/officers/bootstrap-admin", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        bootstrapKey: document.getElementById("bootstrapKey").value,
+                        name: document.getElementById("name").value,
+                        mobile: document.getElementById("mobile").value,
+                        department: document.getElementById("department").value,
+                        password: document.getElementById("password").value
+                    })
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.message || "Unable to create Project Admin.");
+                sessionStorage.setItem("officerToken", result.token);
+                sessionStorage.setItem("officerName", result.officer.name);
+                sessionStorage.setItem("officerRole", result.officer.role);
+                window.location.href = window.AgroI18n.localizeUrl("officer-dashboard.html");
+            } catch (error) {
+                message.textContent = error.message || "Unable to connect to the server.";
+            } finally {
+                button.disabled = false;
+            }
+        });
+    </script>
+    <script src="i18n.js"></script>
+</body>
+</html>

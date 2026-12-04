@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shop Login - AgroFarming</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="api-base.js"></script>
+</head>
+<body>
+    <h1>AgroFarming</h1>
+    <h2>Shop Login</h2>
+
+    <form id="shopLoginForm">
+        <label for="mobile">Mobile number:</label>
+        <input id="mobile" type="tel" inputmode="numeric" autocomplete="tel"
+               pattern="[0-9]{10}" maxlength="10" required>
+
+        <label for="password">Password:</label>
+        <input id="password" type="password" required>
+
+        <button type="submit">Login</button>
+    </form>
+
+    <p><a href="forgot-password.html?role=shop">Forgot password?</a></p>
+
+    <p id="loginMessage" role="status" aria-live="polite"></p>
+    <p>New shop? <a href="shop-register.html">Register here</a></p>
+
+    <script>
+    const form = document.getElementById("shopLoginForm");
+    const message = document.getElementById("loginMessage");
+
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+        const button = form.querySelector('button[type="submit"]');
+        button.disabled = true;
+        message.textContent = "Signing in...";
+
+        try {
+            const response = await fetch(window.AGROFARMING_API_BASE + "/api/shops/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    mobile: document.getElementById("mobile").value.trim(),
+                    password: document.getElementById("password").value
+                })
+            });
+            const result = await response.json();
+            if (!response.ok) {
+                message.textContent = result.message || "Shop login failed.";
+                return;
+            }
+            if (!result.shop || !result.shop.id) {
+                throw new Error("The server returned an invalid shop response.");
+            }
+
+            localStorage.setItem("shopId", result.shop.id);
+            localStorage.setItem("shopName", result.shop.shopName);
+            window.location.href = window.AgroI18n.localizeUrl("shop-dashboard.html");
+        } catch (error) {
+            message.textContent = error.message || "Unable to connect to the server.";
+        } finally {
+            button.disabled = false;
+        }
+    });
+    </script>
+    <script src="i18n.js"></script>
+</body>
+</html>

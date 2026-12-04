@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Officer Dashboard - AgroFarming</title>
+    <style>
+        body { margin: 0; padding: 20px; background: #f1f8e9; color: #263628; font-family: Arial, sans-serif; }
+        header, main { max-width: 1200px; margin: 0 auto; }
+        header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+        .toolbar, .feature-links { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+        main { padding: 20px 0; }
+        section { margin: 18px 0; padding: 18px; background: #fff; border-radius: 12px; box-shadow: 0 2px 8px #00000014; }
+        button { padding: 9px 14px; border: 0; border-radius: 6px; background: #237a36; color: white; cursor: pointer; }
+        button.secondary { background: #546e57; }
+        button.danger { background: #9c2f2f; }
+        button:disabled { opacity: .6; cursor: wait; }
+        a { color: #17652a; }
+        .feature-links a { display: inline-block; padding: 8px 12px; background: white; border-radius: 6px; }
+        .table-wrap { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; background: white; }
+        th, td { padding: 9px; border: 1px solid #d5dfd1; text-align: left; vertical-align: top; }
+        th { background: #e8f2e4; }
+        .application { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #d5dfd1; }
+        #pageMessage { min-height: 1.4em; }
+        @media (max-width: 650px) {
+            body { padding: 12px; }
+            header { align-items: flex-start; flex-direction: column; }
+        }
+    </style>
+    <script src="api-base.js"></script>
+</head>
+<body>
+    <header>
+        <div>
+            <h1>Officer Dashboard</h1>
+            <p><span>Signed in as</span> <strong id="officerName"></strong> <span id="officerRole"></span></p>
+        </div>
+        <div class="toolbar">
+            <button id="refreshButton" type="button" class="secondary">Refresh</button>
+            <button id="logoutButton" type="button">Sign Out</button>
+        </div>
+    </header>
+    <main>
+        <nav class="feature-links" aria-label="AgroFarming features">
+            <a href="farmer-dashboard.html">Farmer Services</a>
+            <a href="worker-dashboard.html">Worker Services</a>
+            <a href="shop-dashboard.html">Shop Services</a>
+            <a href="mandi-prices.html">Mandi Prices</a>
+            <a href="crop-doctor.html">AI Crop Doctor</a>
+            <a href="pesticides.html">Pesticide Shops</a>
+        </nav>
+        <p id="pageMessage" role="status" aria-live="polite"></p>
+        <section>
+            <h2>All Application Records</h2>
+            <p>All Officers use the shared access code. Passwords and API keys are never displayed. Crop Doctor assessments are not stored.</p>
+            <div id="recordSections"><p>Loading records...</p></div>
+        </section>
+    </main>
+    <script>
+        const apiBase = window.AGROFARMING_API_BASE + "/api/officers";
+        const token = sessionStorage.getItem("officerToken");
+        const pageMessage = document.getElementById("pageMessage");
+        const recordContainer = document.getElementById("recordSections");
+
+        document.getElementById("officerName").textContent = sessionStorage.getItem("officerName") || "";
+        document.getElementById("officerRole").textContent =
+            sessionStorage.getItem("officerRole") === "project-admin" ? "(Project Admin)" : "(Officer)";
+        document.getElementById("logoutButton").addEventListener("click", () => {
+            sessionStorage.removeItem("officerToken");
+            sessionStorage.removeItem("officerName");
+            sessionStorage.removeItem("officerRole");
+            window.location.href = window.AgroI18n.localizeUrl("officer-login.html");
+        });
+
+        async function apiRequest(path, options = {}) {
+            const headers = Object.assign({}, options.headers || {}, {
+                Authorization: `Bearer ${token}`
+            });
+            if (options.body) headers["Content-Type"] = "application/json";
+            const response = await fetch(`${apiBase}${path}`, Object.assign({}, options, { headers }));
+            const result = await response.json();
+            if (!response.ok) {
+                if (response.status === 401 || response.status === 403) {
+                    sessionStorage.removeItem("officerToken");
+                }
+                throw new Error(result.message || "The Officer request failed.");
+            }
+            return result;
+        }
+
+        function addCell(row, value) {
+            const cell = document.createElement("td");
+            cell.textContent = value === undefined || value === null || value === "" ? "-" : String(value);
+            row.appendChild(cell);
+        }
+
+        function createTable(title, columns, rows, actionForRow) {
+            const section = document.createElement("section");
+            const heading = document.createElement("h3");
+            heading.textContent = `${title} (${rows.length})`;
+            section.appendChild(heading);
+            if (rows.length === 0) {
+                const empty = document.createElement("p");
+                empty.textContent = "No records.";
+                section.appendChild(empty);
+                return section;
+            }
+
+            const wrap = document.createElement("div");
+            wrap.className = "table-wrap";
+            const table = document.createElement("table");
+            const head = document.createElement("thead");
+            const headerRow = document.createElement("tr");
+            columns.forEach(column => {
+                const cell = document.createElement("th");
+                cell.textContent = column.label;
+                headerRow.appendChild(cell);
+            });
+            if (actionForRow) {
+                const actionHeader = document.createElement("th");
+                actionHeader.textContent = "Actions";
+                headerRow.appendChild(actionHeader);
+            }
+            head.appendChild(headerRow);
+            table.appendChild(head);
+
+            const body = document.createElement("tbody");
+            rows.forEach(item => {
+                const row = document.createElement("tr");
+                columns.forEach(column => addCell(row, column.value(item)));
+                if (actionForRow) {
+                    const cell = document.createElement("td");
+                    const action = actionForRow(item);
+                    if (action) cell.appendChild(action);
+                    else cell.textContent = "-";
+                    row.appendChild(cell);
+                }
+                body.appendChild(row);
+            });
+            table.appendChild(body);
+            wrap.appendChild(table);
+            section.appendChild(wrap);
+            return section;
+        }
+
+        function recordName(record, property) {
+            const value = record[property];
+            if (!value) return "-";
+            return typeof value === "object" ? (value.name || value.shopName || value._id) : value;
+        }
+
+        function accountAction(accountType, account) {
+            const status = account.accountStatus || "Active";
+            const nextStatus = status === "Suspended" ? "Active" : "Suspended";
+            const button = document.createElement("button");
+            button.textContent = nextStatus === "Active" ? "Restore" : "Suspend";
+            button.className = nextStatus === "Suspended" ? "danger" : "secondary";
+            button.addEventListener("click", async () => {
+                if (nextStatus === "Suspended" && !window.confirm("Suspend this account?")) return;
+                button.disabled = true;
+                try {
+                    await apiRequest(`/admin/accounts/${accountType}/${account._id}/status`, {
+                        method: "PATCH",
+                        body: JSON.stringify({ status: nextStatus })
+                    });
+                    await loadDashboard();
+                } catch (error) {
+                    pageMessage.textContent = error.message;
+                    button.disabled = false;
+                }
+            });
+            return button;
+        }
+
+        function renderRecords(records) {
+            recordContainer.replaceChildren();
+            const name = record => record.name || "-";
+            const accountStatus = record => record.accountStatus || "Active";
+            const tables = [
+                ["Farmers", "farmers", records.farmers, [
+                    { label: "Name", value: name },
+                    { label: "Mobile", value: record => record.mobile },
+                    { label: "Village", value: record => record.village },
+                    { label: "Land Area", value: record => record.landArea },
+                    { label: "Crop", value: record => record.cropType },
+                    { label: "Status", value: accountStatus }
+                ]],
+                ["Workers", "workers", records.workers, [
+                    { label: "Name", value: name },
+                    { label: "Mobile", value: record => record.mobile },
+                    { label: "Village", value: record => record.village },
+                    { label: "Work Type", value: record => record.workType },
+                    { label: "Worker Type", value: record => record.workerType },
+                    { label: "Status", value: accountStatus }
+                ]],
+                ["Shops", "shops", records.shops, [
+                    { label: "Shop", value: record => record.shopName },
+                    { label: "Owner", value: record => record.ownerName },
+                    { label: "Mobile", value: record => record.mobile },
+                    { label: "Village", value: record => record.village },
+                    { label: "Address", value: record => record.address },
+                    { label: "Status", value: accountStatus }
+                ]],
+                ["Jobs", null, records.jobs, [
+                    { label: "Title", value: record => record.workTitle },
+                    { label: "Farmer", value: record => recordName(record, "farmerId") },
+                    { label: "Village", value: record => record.village },
+                    { label: "Date", value: record => record.workDate },
+                    { label: "Price", value: record => record.offeredPrice },
+                    { label: "Status", value: record => record.status }
+                ]],
+                ["Orders", null, records.orders, [
+                    { label: "Product", value: record => record.productName },
+                    { label: "Farmer", value: record => recordName(record, "farmerId") },
+                    { label: "Shop", value: record => recordName(record, "shopId") },
+                    { label: "Quantity", value: record => record.quantity },
+                    { label: "Status", value: record => record.status }
+                ]],
+                ["Products", null, records.products, [
+                    { label: "Product", value: record => record.name },
+                    { label: "Shop", value: record => recordName(record, "shopId") },
+                    { label: "Price", value: record => record.price },
+                    { label: "Stock", value: record => record.stock }
+                ]],
+                ["Officers", null, records.officers, [
+                    { label: "Name", value: name },
+                    { label: "Mobile", value: record => record.mobile },
+                    { label: "Department", value: record => record.department },
+                    { label: "Role", value: record => record.role },
+                    { label: "Status", value: record => record.status }
+                ]]
+            ];
+            tables.forEach(([title, accountType, rows, columns]) => {
+                const action = accountType
+                    ? record => accountAction(accountType, record)
+                    : null;
+                recordContainer.appendChild(createTable(title, columns, rows || [], action));
+            });
+            const diagnosisNote = document.createElement("p");
+            diagnosisNote.textContent = records.diagnoses && records.diagnoses.message
+                ? records.diagnoses.message
+                : "Crop Doctor assessments are not stored.";
+            recordContainer.appendChild(diagnosisNote);
+        }
+
+        async function loadDashboard() {
+            pageMessage.textContent = "Loading Officer data...";
+            try {
+                const records = await apiRequest("/admin/records");
+                renderRecords(records);
+                pageMessage.textContent = "";
+            } catch (error) {
+                pageMessage.textContent = error.message;
+                if (!sessionStorage.getItem("officerToken")) {
+                    window.location.href = window.AgroI18n.localizeUrl("officer-login.html");
+                }
+            }
+        }
+
+        document.getElementById("refreshButton").addEventListener("click", loadDashboard);
+        if (!token) {
+            window.location.href = window.AgroI18n.localizeUrl("officer-login.html");
+        } else {
+            apiRequest("/me").then(result => {
+                document.getElementById("officerName").textContent = result.officer.name;
+                document.getElementById("officerRole").textContent =
+                    result.officer.role === "project-admin" ? "(Project Admin)" : "(Officer)";
+                return loadDashboard();
+            }).catch(error => {
+                pageMessage.textContent = error.message;
+                sessionStorage.removeItem("officerToken");
+                window.location.href = window.AgroI18n.localizeUrl("officer-login.html");
+            });
+        }
+    </script>
+    <script src="i18n.js"></script>
+</body>
+</html>

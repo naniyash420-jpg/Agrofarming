@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Officer Login - AgroFarming</title>
+    <style>
+        body { margin: 0; padding: 24px; background: #f1f8e9; color: #263628; font-family: Arial, sans-serif; text-align: center; }
+        main { max-width: 440px; margin: 36px auto; padding: 28px; background: white; border-radius: 14px; box-shadow: 0 3px 14px #00000018; }
+        label { display: block; margin: 14px 0 6px; text-align: left; }
+        input { width: 100%; padding: 12px; box-sizing: border-box; border: 1px solid #bbb; border-radius: 7px; }
+        button { margin-top: 20px; padding: 12px 22px; border: 0; border-radius: 7px; background: #237a36; color: white; cursor: pointer; }
+        button:disabled { opacity: .65; cursor: wait; }
+        a { color: #237a36; }
+        #loginMessage { min-height: 1.5em; }
+        .links { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
+    </style>
+    <script src="api-base.js"></script>
+</head>
+<body>
+    <h1>AgroFarming</h1>
+    <main>
+        <h2>Officer Login</h2>
+        <p>All Agriculture Officers use the same access code. Contact your organization to receive it.</p>
+        <form id="officerLoginForm">
+            <label for="accessCode">Shared Officer Access Code</label>
+            <input id="accessCode" type="password" autocomplete="current-password"
+                   minlength="11" maxlength="256" required>
+            <button type="submit">Sign In</button>
+        </form>
+        <p id="loginMessage" role="status" aria-live="polite"></p>
+        <div class="links">
+            <a href="index.html">Back to Home</a>
+        </div>
+    </main>
+    <script>
+        document.getElementById("officerLoginForm").addEventListener("submit", async event => {
+            event.preventDefault();
+            const button = event.currentTarget.querySelector('button[type="submit"]');
+            const message = document.getElementById("loginMessage");
+            button.disabled = true;
+            message.textContent = "";
+            try {
+                const response = await fetch(window.AGROFARMING_API_BASE + "/api/officers/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        accessCode: document.getElementById("accessCode").value
+                    })
+                });
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.message || "Officer login failed.");
+                sessionStorage.setItem("officerToken", result.token);
+                sessionStorage.setItem("officerName", result.officer.name);
+                sessionStorage.setItem("officerRole", result.officer.role);
+                window.location.href = window.AgroI18n.localizeUrl("officer-dashboard.html");
+            } catch (error) {
+                message.textContent = error.message || "Unable to connect to the server.";
+            } finally {
+                button.disabled = false;
+            }
+        });
+    </script>
+    <script src="i18n.js"></script>
+</body>
+</html>

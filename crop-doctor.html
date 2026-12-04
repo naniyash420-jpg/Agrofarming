@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Crop Doctor - AgroFarming</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .crop-doctor { max-width: 760px; }
+        .crop-doctor label { display: block; text-align: left; margin-top: 12px; }
+        .crop-doctor textarea { min-height: 130px; resize: vertical; }
+        .photo-note, .disclaimer { color: #536457; font-size: 0.95rem; }
+        .symptom-guide { max-width: 760px; margin: 20px auto; text-align: left; }
+        .symptom-guide > p { margin: 8px 0 14px; color: #536457; }
+        .symptom-gallery { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 12px; }
+        .symptom-gallery li { min-width: 0; }
+        .symptom-example { display: block; width: 100%; height: 100%; margin: 0; padding: 8px; border: 1px solid #d5e0d5; background: #fff; color: #263628; text-align: left; }
+        .symptom-example:hover, .symptom-example:focus-visible { background: #f5faf2; outline: 2px solid #2e7d32; outline-offset: 2px; }
+        .symptom-example img { display: block; width: 100%; aspect-ratio: 18 / 11; object-fit: cover; border-radius: 5px; }
+        .symptom-example strong, .symptom-description { display: block; }
+        .symptom-example strong { margin-top: 8px; color: #2e7d32; }
+        .symptom-description { margin-top: 4px; font-size: 0.9rem; font-weight: normal; line-height: 1.4; }
+        .voice-assistant { margin: 14px 0; text-align: left; }
+        .voice-assistant select { margin-bottom: 8px; }
+        .voice-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+        .voice-actions button { margin: 0; }
+        #voiceButton { display: inline-flex; align-items: center; gap: 8px; }
+        .voice-button-icon { width: 20px; height: 20px; fill: currentColor; }
+        .diagnosis-result { max-width: 760px; text-align: left; white-space: pre-wrap; line-height: 1.6; }
+        .diagnosis-result[hidden] { display: none; }
+        #photoPreview { max-width: 100%; max-height: 280px; margin: 12px auto; border-radius: 8px; }
+        #photoPreview:not([hidden]) { display: block; }
+        #photoPreview[hidden] { display: none; }
+        @media (max-width: 600px) {
+            .crop-doctor, .diagnosis-result { padding: 18px; }
+        }
+    </style>
+    <script src="api-base.js"></script>
+</head>
+<body>
+    <h1>AgroFarming</h1>
+    <h2>AI Crop Doctor</h2>
+    <p>Describe what you see on the plant. You can also add a clear photo.</p>
+
+    <form id="cropDoctorForm" class="crop-doctor">
+        <label for="crop">Crop</label>
+        <select id="crop">
+            <option value="">Select a crop (optional)</option>
+            <option>Rice</option>
+            <option>Wheat</option>
+            <option>Maize</option>
+            <option>Tomato</option>
+            <option>Potato</option>
+            <option>Cotton</option>
+            <option>Other</option>
+        </select>
+
+        <label for="symptoms">Symptoms</label>
+        <textarea id="symptoms" maxlength="2500"
+                  placeholder="For example: yellow spots on older leaves, noticed 5 days ago; about 10 plants affected."
+                  required></textarea>
+
+        <section class="voice-assistant">
+            <label for="voiceLanguage">Voice language</label>
+            <select id="voiceLanguage">
+                <option value="en-IN">English (India)</option>
+                <option value="hi-IN">Hindi</option>
+                <option value="te-IN">Telugu</option>
+                <option value="ta-IN">Tamil</option>
+                <option value="kn-IN">Kannada</option>
+                <option value="ml-IN">Malayalam</option>
+            </select>
+            <p class="voice-actions">
+                <button id="voiceButton" type="button" aria-describedby="voiceHelp">
+                    <svg class="voice-button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.93V21h2v-3.07A7 7 0 0 0 19 11h-2Z"/>
+                    </svg>
+                    <span id="voiceButtonLabel">Talk to AI Doctor</span>
+                </button>
+                <button id="stopSpeakingButton" type="button" hidden>Stop speaking</button>
+            </p>
+            <p id="voiceHelp" class="photo-note">Tap the microphone to speak symptoms or ask a follow-up. Your browser transcribes speech; the doctor replies aloud when supported. Audio is not sent to AgroFarming.</p>
+        </section>
+
+        <section class="symptom-guide" aria-labelledby="symptomGuideTitle">
+            <h3 id="symptomGuideTitle">Common crop symptoms</h3>
+            <p>Tap a picture to add its symptom description to your notes. These illustrations are clues, not a diagnosis.</p>
+            <ul class="symptom-gallery">
+                <li>
+                    <button class="symptom-example" type="button">
+                        <img src="assets/crop-symptoms/leaf-spots.svg" alt="">
+                        <strong>Yellow leaf spots</strong>
+                        <span class="symptom-description">Small yellow or brown spots appear on leaves.</span>
+                    </button>
+                </li>
+                <li>
+                    <button class="symptom-example" type="button">
+                        <img src="assets/crop-symptoms/powdery-leaf.svg" alt="">
+                        <strong>White powder on leaves</strong>
+                        <span class="symptom-description">White powdery patches cover parts of leaves.</span>
+                    </button>
+                </li>
+                <li>
+                    <button class="symptom-example" type="button">
+                        <img src="assets/crop-symptoms/leaf-holes.svg" alt="">
+                        <strong>Holes or chewed edges</strong>
+                        <span class="symptom-description">Missing leaf tissue or irregular holes may be visible.</span>
+                    </button>
+                </li>
+                <li>
+                    <button class="symptom-example" type="button">
+                        <img src="assets/crop-symptoms/wilting-leaves.svg" alt="">
+                        <strong>Wilting or yellowing</strong>
+                        <span class="symptom-description">Leaves droop, curl, or turn yellow.</span>
+                    </button>
+                </li>
+            </ul>
+        </section>
+
+        <label for="plantPhoto">Take or upload a plant photo (optional)</label>
+        <input id="plantPhoto" type="file" accept="image/*" capture="environment">
+        <p class="photo-note">On supported phones, this opens the rear camera. You can also choose an existing photo. The photo and symptoms are sent to Gemini for assessment; the image is resized before upload.</p>
+        <img id="photoPreview" alt="Selected plant photo preview" hidden>
+
+        <button id="diagnoseButton" type="submit">Assess crop</button>
+    </form>
+
+    <p id="doctorStatus" role="status" aria-live="polite"></p>
+    <section id="diagnosisResult" class="diagnosis-result" aria-live="polite" hidden>
+        <h3>Assessment</h3>
+        <p id="diagnosisText"></p>
+        <button id="playAnswerButton" type="button" hidden>Play answer aloud</button>
+    </section>
+    <p class="disclaimer">This is general AI guidance, not a confirmed diagnosis. Have a local agricultural extension officer inspect serious or uncertain cases. Always follow local guidance and product labels.</p>
+    <p><a href="farmer-dashboard.html">Back to dashboard</a></p>
+
+    <script>
+    const form = document.getElementById("cropDoctorForm");
+    const photoInput = document.getElementById("plantPhoto");
+    const photoPreview = document.getElementById("photoPreview");
+    const statusMessage = document.getElementById("doctorStatus");
+    const resultSection = document.getElementById("diagnosisResult");
+    const diagnoseButton = document.getElementById("diagnoseButton");
+    const voiceButton = document.getElementById("voiceButton");
+    const voiceButtonLabel = document.getElementById("voiceButtonLabel");
+    const stopSpeakingButton = document.getElementById("stopSpeakingButton");
+    const playAnswerButton = document.getElementById("playAnswerButton");
+    const diagnosisText = document.getElementById("diagnosisText");
+    const symptomsInput = document.getElementById("symptoms");
+    const voiceLanguage = document.getElementById("voiceLanguage");
+    const voiceLocaleByLanguage = {
+        en: "en-IN",
+        hi: "hi-IN",
+        te: "te-IN",
+        ta: "ta-IN",
+        kn: "kn-IN",
+        ml: "ml-IN"
+    };
+    let recognition;
+    let isListening = false;
+    let speechPlaybackId = 0;
+    let isAssessing = false;
+    let voiceConversationActive = false;
+    let pendingFollowUp = "";
+    const conversationHistory = [];
+
+    document.addEventListener("agro-language-change", event => {
+        const voiceLocale = voiceLocaleByLanguage[event.detail.language];
+        if (voiceLocale) voiceLanguage.value = voiceLocale;
+    });
+
+    document.querySelectorAll(".symptom-example").forEach(button => {
+        button.addEventListener("click", () => {
+            const description = button.querySelector(".symptom-description").textContent.trim();
+            const existing = symptomsInput.value.trim();
+            const combined = [existing, description].filter(Boolean).join(" ");
+            if (combined.length > symptomsInput.maxLength) {
+                statusMessage.textContent = "Symptom description is full. Remove some text before adding an example.";
+                return;
+            }
+            symptomsInput.value = combined;
+            symptomsInput.dispatchEvent(new Event("input", { bubbles: true }));
+            symptomsInput.focus();
+            statusMessage.textContent = "Added symptom example to your description.";
+        });
+    });
+
+    function stopSpeechPlayback() {
+        speechPlaybackId += 1;
+        if (window.speechSynthesis) window.speechSynthesis.cancel();
+        stopSpeakingButton.hidden = true;
+        if (diagnosisText.textContent) playAnswerButton.hidden = false;
+    }
+
+    function speakAssessment(answer) {
+        if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== "function") {
+            playAnswerButton.hidden = true;
+            statusMessage.textContent = "Your browser cannot speak the response aloud. You can still read the text below.";
+            return;
+        }
+
+        stopSpeechPlayback();
+        const playbackId = ++speechPlaybackId;
+        const utterance = new window.SpeechSynthesisUtterance(answer);
+        utterance.lang = voiceLanguage.value;
+        const localePrefix = voiceLanguage.value.split("-")[0].toLowerCase();
+        const availableVoices = typeof window.speechSynthesis.getVoices === "function"
+            ? window.speechSynthesis.getVoices()
+            : [];
+        const matchingVoice = availableVoices.find(voice =>
+            typeof voice.lang === "string" &&
+            voice.lang.toLowerCase() === voiceLanguage.value.toLowerCase()
+        ) || availableVoices.find(voice =>
+            typeof voice.lang === "string" &&
+            (voice.lang.toLowerCase() === localePrefix ||
+                voice.lang.toLowerCase().startsWith(`${localePrefix}-`))
+        );
+        if (availableVoices.length > 0 && !matchingVoice) {
+            playAnswerButton.hidden = true;
+            statusMessage.textContent = "No speech voice is installed for this language. Install one in your device settings to hear the answer; text is still available.";
+            return;
+        }
+        if (matchingVoice) utterance.voice = matchingVoice;
+
+        utterance.onstart = () => {
+            if (playbackId !== speechPlaybackId) return;
+            stopSpeakingButton.hidden = false;
+            playAnswerButton.hidden = true;
+            statusMessage.textContent = "The AI doctor is speaking. Use Stop speaking to interrupt.";
+        };
+        utterance.onend = () => {
+            if (playbackId !== speechPlaybackId) return;
+            stopSpeakingButton.hidden = true;
+            playAnswerButton.hidden = false;
+            statusMessage.textContent = "Answer spoken. Tap Talk to AI Doctor to ask a follow-up.";
+        };
+        utterance.onerror = () => {
+            if (playbackId !== speechPlaybackId) return;
+            stopSpeakingButton.hidden = true;
+            playAnswerButton.hidden = false;
+            statusMessage.textContent = "Speech playback failed. You can read the answer below.";
+        };
+        try {
+            window.speechSynthesis.speak(utterance);
+        } catch (error) {
+            if (playbackId === speechPlaybackId) {
+                stopSpeakingButton.hidden = true;
+                playAnswerButton.hidden = false;
+                statusMessage.textContent = "Speech playback failed. You can read the answer below.";
+            }
+        }
+    }
+
+    stopSpeakingButton.addEventListener("click", () => {
+        stopSpeechPlayback();
+        statusMessage.textContent = "Speech stopped. Tap Talk to AI Doctor to continue.";
+    });
+    playAnswerButton.addEventListener("click", () => {
+        speakAssessment(diagnosisText.textContent);
+    });
+
+    voiceButton.addEventListener("click", () => {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) {
+            voiceConversationActive = false;
+            statusMessage.textContent = "Voice input is not supported in this browser. Try a current version of Chrome or Edge.";
+            return;
+        }
+        if (isListening) {
+            recognition.stop();
+            return;
+        }
+
+        stopSpeechPlayback();
+        voiceConversationActive = true;
+        try {
+            recognition = new SpeechRecognition();
+            recognition.lang = voiceLanguage.value;
+            recognition.interimResults = false;
+            recognition.continuous = false;
+            recognition.maxAlternatives = 1;
+
+            recognition.onstart = () => {
+                isListening = true;
+                voiceButtonLabel.textContent = "Stop listening";
+                statusMessage.textContent = "Listening... Speak clearly, then tap stop if needed.";
+            };
+            recognition.onresult = event => {
+                if (isAssessing) return;
+                const transcript = event.results[0][0].transcript.trim();
+                if (!transcript) {
+                    statusMessage.textContent = "No speech was detected. Please try again.";
+                    return;
+                }
+
+                if (conversationHistory.length === 0) {
+                    const existing = symptomsInput.value.trim();
+                    const combined = [existing, transcript].filter(Boolean).join(" ");
+                    if (combined.length > symptomsInput.maxLength) {
+                        statusMessage.textContent = "Symptom description is full. Remove some text before speaking more.";
+                        return;
+                    }
+                    symptomsInput.value = combined;
+                    symptomsInput.dispatchEvent(new Event("input", { bubbles: true }));
+                } else {
+                    if (transcript.length > 1500) {
+                        statusMessage.textContent = "Follow-up question is too long. Please try a shorter question.";
+                        return;
+                    }
+                    pendingFollowUp = transcript;
+                }
+                form.requestSubmit();
+            };
+            recognition.onerror = event => {
+                const messages = {
+                    "not-allowed": "Microphone permission was denied. Allow microphone access in your browser settings.",
+                    "service-not-allowed": "The browser speech service is unavailable.",
+                    "no-speech": "No speech was detected. Please try again.",
+                    "audio-capture": "No microphone was found.",
+                    "network": "Voice recognition needs an internet connection."
+                };
+                voiceConversationActive = false;
+                statusMessage.textContent = messages[event.error] || "Voice input failed. Please try again.";
+            };
+            recognition.onend = () => {
+                isListening = false;
+                voiceButtonLabel.textContent = "Talk to AI Doctor";
+            };
+            recognition.start();
+        } catch (error) {
+            voiceConversationActive = false;
+            statusMessage.textContent = "Could not start voice input. Please try again.";
+        }
+    });
+
+    function resizePhoto(file) {
+        return new Promise((resolve, reject) => {
+            if (file.size > 12 * 1024 * 1024) {
+                reject(new Error("Choose a photo smaller than 12 MB."));
+                return;
+            }
+
+            createImageBitmap(file).then(bitmap => {
+                const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
+                const canvas = document.createElement("canvas");
+                canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+                canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+                canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+                bitmap.close();
+                resolve(canvas.toDataURL("image/jpeg", 0.8));
+            }).catch(() => reject(new Error("Could not read that photo. Choose a JPEG, PNG, or WebP image.")));
+        });
+    }
+
+    photoInput.addEventListener("change", async () => {
+        const file = photoInput.files[0];
+        photoPreview.hidden = true;
+        if (!file) return;
+        try {
+            photoPreview.src = await resizePhoto(file);
+            photoPreview.hidden = false;
+            statusMessage.textContent = "";
+        } catch (error) {
+            photoInput.value = "";
+            statusMessage.textContent = error.message;
+        }
+    });
+
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (isAssessing) return;
+        const useVoiceConversation = voiceConversationActive &&
+            (conversationHistory.length === 0 || Boolean(pendingFollowUp));
+        const questionForRequest = useVoiceConversation ? pendingFollowUp : "";
+        isAssessing = true;
+        if (isListening) recognition.stop();
+        diagnoseButton.disabled = true;
+        voiceButton.disabled = true;
+        statusMessage.textContent = "Assessing crop symptoms...";
+        resultSection.hidden = true;
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 50000);
+
+        try {
+            const image = photoInput.files[0] ? await resizePhoto(photoInput.files[0]) : undefined;
+            const requestBody = {
+                crop: document.getElementById("crop").value,
+                symptoms: symptomsInput.value.trim(),
+                language: document.documentElement.lang,
+                image
+            };
+            if (useVoiceConversation) {
+                requestBody.conversationHistory = conversationHistory;
+                if (questionForRequest) requestBody.question = questionForRequest;
+            }
+            const response = await fetch(window.AGROFARMING_API_BASE + "/api/crop-doctor/diagnose", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(requestBody),
+                signal: controller.signal
+            });
+            const contentType = response.headers.get("content-type") || "";
+            if (!/\bjson\b/i.test(contentType)) {
+                throw new Error(`Backend returned an unexpected response (HTTP ${response.status}).`);
+            }
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.message || "Unable to assess crop symptoms.");
+
+            diagnosisText.textContent = result.answer;
+            resultSection.hidden = false;
+            playAnswerButton.hidden = false;
+            if (useVoiceConversation) {
+                if (questionForRequest) {
+                    conversationHistory.push({ role: "user", text: questionForRequest });
+                }
+                conversationHistory.push({ role: "assistant", text: result.answer });
+                if (conversationHistory.length > 9) conversationHistory.splice(0, conversationHistory.length - 9);
+                pendingFollowUp = "";
+                speakAssessment(result.answer);
+            } else {
+                statusMessage.textContent = "Assessment complete. Verify uncertain or serious issues with a local agricultural expert.";
+            }
+        } catch (error) {
+            statusMessage.textContent = error.name === "AbortError"
+                ? "Assessment timed out. Please try again."
+                : error.message || "Unable to assess crop symptoms.";
+        } finally {
+            clearTimeout(timeoutId);
+            isAssessing = false;
+            diagnoseButton.disabled = false;
+            voiceButton.disabled = false;
+        }
+    });
+    </script>
+    <script src="i18n.js"></script>
+</body>
+</html>
