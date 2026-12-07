@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shop Dashboard - AgroFarming</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="api-base.js"></script>
+</head>
+<body>
+    <h1>AgroFarming</h1>
+    <h2 id="shopHeading">Shop Dashboard</h2>
+    <p><a href="index.html">Home</a></p>
+
+    <section>
+        <h3>Add a pesticide product</h3>
+        <form id="productForm">
+            <label for="productName">Product name:</label>
+            <input id="productName" required>
+
+            <label for="description">Description:</label>
+            <textarea id="description"></textarea>
+
+            <label for="price">Price (₹):</label>
+            <input id="price" type="number" min="0.01" step="0.01" required>
+
+            <label for="stock">Available stock:</label>
+            <input id="stock" type="number" min="0" step="1" required>
+
+            <button type="submit">Add Product</button>
+        </form>
+        <p id="productMessage" role="status" aria-live="polite"></p>
+        <div id="productsList"></div>
+    </section>
+
+    <section>
+        <h3>Delivery requests</h3>
+        <p>Confirm requests you can deliver today. Payment is arranged directly with the farmer.</p>
+        <p id="ordersMessage" role="status" aria-live="polite"></p>
+        <div id="ordersList"></div>
+    </section>
+
+    <script>
+    const shopId = localStorage.getItem("shopId");
+    const shopName = localStorage.getItem("shopName") || "Shop";
+    const productForm = document.getElementById("productForm");
+    const productMessage = document.getElementById("productMessage");
+    const productsList = document.getElementById("productsList");
+    const ordersMessage = document.getElementById("ordersMessage");
+    const ordersList = document.getElementById("ordersList");
+    document.getElementById("shopHeading").textContent = `${shopName} Dashboard`;
+
+    if (!shopId) {
+        window.location.href = window.AgroI18n.localizeUrl("shop-login.html");
+    }
+
+    async function readJson(response) {
+        const contentType = response.headers.get("content-type") || "";
+        if (!/\bjson\b/i.test(contentType)) {
+            throw new Error(`Unexpected server response (HTTP ${response.status}).`);
+        }
+        return response.json();
+    }
+
+    async function loadProducts() {
+        productsList.replaceChildren();
+        const response = await fetch(`${window.AGROFARMING_API_BASE}/api/shops/${encodeURIComponent(shopId)}/products`);
+        const products = await readJson(response);
+        if (!response.ok) {
+            throw new Error(products.message || "Unable to load products.");
+        }
+        if (products.length === 0) {
+            productsList.textContent = "No products listed yet.";
+            return;
+        }
+
+        products.forEach(product => {
+            const card = document.createElement("div");
+            const name = document.createElement("h4");
+            const details = document.createElement("p");
+            name.textContent = product.name;
+            details.textContent = `${product.description || "No description"} | ₹${Number(product.price).toLocaleString("en-IN")} | Stock: ${product.stock}`;
+            card.append(name, details);
+            productsList.appendChild(card);
+        });
+    }
+
+    async function updateOrder(orderId, status) {
+        ordersMessage.textContent = "Updating order...";
+        try {
+            const response = await fetch(`${window.AGROFARMING_API_BASE}/api/orders/${encodeURIComponent(orderId)}/status`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ shopId, status })
+            });
+            const result = await readJson(response);
+            if (!response.ok) {
+                throw new Error(result.message || "Unable to update order.");
+            }
+            ordersMessage.textContent = result.message;
+            await Promise.all([loadOrders(), loadProducts()]);
+        } catch (error) {
+            ordersMessage.textContent = error.message || "Unable to update order.";
+        }
+    }
+
+    async function loadOrders() {
+        ordersList.replaceChildren();
+        const response = await fetch(`${window.AGROFARMING_API_BASE}/api/orders/shop/${encodeURIComponent(shopId)}`);
+        const orders = await readJson(response);
+        if (!response.ok) {
+            throw new Error(orders.message || "Unable to load orders.");
+        }
+        if (orders.length === 0) {
+            ordersList.textContent = "No delivery requests yet.";
+            return;
+        }
+
+        orders.forEach(order => {
+            const card = document.createElement("div");
+            const product = document.createElement("h4");
+            const quantity = document.createElement("p");
+            const total = document.createElement("p");
+            const farmer = document.createElement("p");
+            const status = document.createElement("p");
+            product.textContent = order.productName;
+            quantity.textContent = `Quantity: ${order.quantity}`;
+            total.textContent = `Total: ₹${(order.unitPrice * order.quantity).toLocaleString("en-IN")}`;
+            farmer.textContent = order.farmerId
+                ? `Farmer: ${order.farmerId.name} | ${order.farmerId.mobile} | ${order.farmerId.village}`
+                : "Farmer details unavailable";
+            status.textContent = `Status: ${order.status}`;
+            card.append(product, quantity, total, farmer, status);
+
+            if (order.status === "Pending") {
+                const confirm = document.createElement("button");
+                const decline = document.createElement("button");
+                confirm.type = "button";
+                confirm.textContent = "Confirm same-day delivery";
+                confirm.addEventListener("click", () => updateOrder(order._id, "Confirmed"));
+                decline.type = "button";
+                decline.textContent = "Decline";
+                decline.addEventListener("click", () => updateOrder(order._id, "Declined"));
+                card.append(confirm, decline);
+            } else if (order.status === "Confirmed") {
+                const pickedUp = document.createElement("button");
+                pickedUp.type = "button";
+                pickedUp.textContent = "Mark picked up by delivery person";
+                pickedUp.addEventListener("click", () => updateOrder(order._id, "PickedUp"));
+                card.appendChild(pickedUp);
+            } else if (order.status === "PickedUp") {
+                const delivered = document.createElement("button");
+                delivered.type = "button";
+                delivered.textContent = "Mark delivered";
+                delivered.addEventListener("click", () => updateOrder(order._id, "Delivered"));
+                card.appendChild(delivered);
+            }
+            ordersList.appendChild(card);
+        });
+    }
+
+    productForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        const button = productForm.querySelector('button[type="submit"]');
+        button.disabled = true;
+        productMessage.textContent = "Adding product...";
+        try {
+            const response = await fetch(`${window.AGROFARMING_API_BASE}/api/shops/${encodeURIComponent(shopId)}/products`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    name: document.getElementById("productName").value.trim(),
+                    description: document.getElementById("description").value.trim(),
+                    price: Number(document.getElementById("price").value),
+                    stock: Number(document.getElementById("stock").value)
+                })
+            });
+            const result = await readJson(response);
+            if (!response.ok) {
+                throw new Error(result.message || "Unable to add product.");
+            }
+            productMessage.textContent = result.message;
+            productForm.reset();
+            await loadProducts();
+        } catch (error) {
+            productMessage.textContent = error.message || "Unable to add product.";
+        } finally {
+            button.disabled = false;
+        }
+    });
+
+    if (shopId) {
+        Promise.all([loadProducts(), loadOrders()]).catch(error => {
+            ordersMessage.textContent = error.message || "Unable to load shop information.";
+        });
+    }
+    </script>
+    <script src="i18n.js"></script>
+</body>
+</html>

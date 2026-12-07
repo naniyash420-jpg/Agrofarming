@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shop Registration - AgroFarming</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="api-base.js"></script>
+</head>
+<body>
+    <h1>AgroFarming</h1>
+    <h2>Register Your Pesticide Shop</h2>
+
+    <form id="shopRegisterForm">
+        <label for="shopName">Shop name:</label>
+        <input id="shopName" required>
+
+        <label for="ownerName">Owner name:</label>
+        <input id="ownerName" required>
+
+        <label for="mobile">Mobile number:</label>
+        <input id="mobile" type="tel" inputmode="numeric" autocomplete="tel"
+               pattern="[0-9]{10}" maxlength="10"
+               title="Enter your 10-digit mobile number" required>
+
+        <label for="village">Village:</label>
+        <input id="village" required>
+
+        <label for="address">Shop address:</label>
+        <textarea id="address" required></textarea>
+
+        <p>Save your shop’s GPS location to appear in searches within 100 km.</p>
+        <button id="saveShopLocation" type="button">Use current shop location</button>
+        <input id="latitude" type="hidden">
+        <input id="longitude" type="hidden">
+        <p id="locationMessage" role="status" aria-live="polite">
+            GPS is optional; without it, your shop appears in village searches.
+        </p>
+
+        <label for="password">Password (at least 6 characters):</label>
+        <input id="password" type="password" minlength="6" required>
+
+        <label>
+            <input id="sameDayDelivery" type="checkbox" required checked>
+            I offer same-day delivery in my village.
+        </label>
+
+        <button type="submit">Register Shop</button>
+    </form>
+
+    <p id="registerMessage" role="status" aria-live="polite"></p>
+    <p>Already registered? <a href="shop-login.html">Shop login</a></p>
+
+    <script>
+    const form = document.getElementById("shopRegisterForm");
+    const message = document.getElementById("registerMessage");
+    const locationMessage = document.getElementById("locationMessage");
+
+    document.getElementById("saveShopLocation").addEventListener("click", () => {
+        if (!navigator.geolocation) {
+            locationMessage.textContent = "GPS is not available in this browser.";
+            return;
+        }
+
+        locationMessage.textContent = "Getting shop location...";
+        navigator.geolocation.getCurrentPosition(
+            position => {
+                document.getElementById("latitude").value =
+                    String(position.coords.latitude);
+                document.getElementById("longitude").value =
+                    String(position.coords.longitude);
+                locationMessage.textContent =
+                    "Shop GPS location saved for 100 km searches.";
+            },
+            () => {
+                locationMessage.textContent =
+                    "Could not get GPS. Your shop can still appear in village searches.";
+            },
+            { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+        );
+    });
+
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+        const button = form.querySelector('button[type="submit"]');
+        button.disabled = true;
+        message.textContent = "Registering shop...";
+
+        try {
+            const response = await fetch(window.AGROFARMING_API_BASE + "/api/shops/register", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    shopName: document.getElementById("shopName").value.trim(),
+                    ownerName: document.getElementById("ownerName").value.trim(),
+                    mobile: document.getElementById("mobile").value.trim(),
+                    village: document.getElementById("village").value.trim(),
+                    address: document.getElementById("address").value.trim(),
+                    password: document.getElementById("password").value,
+                    sameDayDelivery: document.getElementById("sameDayDelivery").checked,
+                    latitude: document.getElementById("latitude").value
+                        ? Number(document.getElementById("latitude").value)
+                        : undefined,
+                    longitude: document.getElementById("longitude").value
+                        ? Number(document.getElementById("longitude").value)
+                        : undefined
+                })
+            });
+            const result = await response.json();
+            message.textContent = result.message || "Unable to register shop.";
+            if (response.ok) {
+                form.reset();
+                document.getElementById("sameDayDelivery").checked = true;
+                locationMessage.textContent =
+                    "GPS is optional; without it, your shop appears in village searches.";
+            }
+        } catch (error) {
+            message.textContent = "Unable to connect to the server.";
+        } finally {
+            button.disabled = false;
+        }
+    });
+    </script>
+    <script src="i18n.js"></script>
+</body>
+</html>

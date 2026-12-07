@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Post a Job - AgroFarming</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="api-base.js"></script>
+</head>
+<body>
+
+    <h1>🌾 AgroFarming</h1>
+    <h2>Post Agricultural Work</h2>
+
+    <form id="jobForm">
+
+        <label>Work Title:</label><br>
+        <input type="text" id="workTitle"
+               placeholder="Example: Cotton harvesting" required>
+        <br><br>
+
+        <label>Work Description:</label><br>
+        <textarea id="description"
+                  placeholder="Describe the work" required></textarea>
+        <br><br>
+
+        <label>Village:</label><br>
+        <input type="text" id="village"
+               placeholder="Enter village name" required>
+        <br><br>
+
+        <label for="workDate">Scheduled Work Date:</label><br>
+        <input type="date" id="workDate" required>
+        <br><br>
+
+        <label>Offered Price (₹):</label><br>
+        <input type="number" id="offeredPrice"
+               min="1" placeholder="Enter amount" required>
+        <br><br>
+
+        <label>Worker Type:</label><br>
+        <select id="workerType" aria-describedby="workerTypeHelp" required>
+            <option value="">Select worker type</option>
+            <option value="Individual">Individual</option>
+            <option value="Team">Team</option>
+            <option value="Both">Both</option>
+        </select>
+        <small id="workerTypeHelp">
+            Individual jobs are shown to Individual workers, Team jobs to Team workers,
+            and Both jobs to either type.
+        </small>
+        <br><br>
+
+        <button type="submit">Post Job</button>
+
+    </form>
+
+    <script>
+document.getElementById("jobForm")
+.addEventListener("submit", async function(e) {
+    e.preventDefault();
+
+    const farmerId = localStorage.getItem("farmerId");
+
+    if (!farmerId) {
+        alert("Please login as a farmer first.");
+        window.location.href = window.AgroI18n.localizeUrl("farmer-login.html");
+        return;
+    }
+
+    const jobData = {
+        farmerId: farmerId,
+        workTitle: document.getElementById("workTitle").value,
+        description: document.getElementById("description").value,
+        village: document.getElementById("village").value,
+        workDate: document.getElementById("workDate").value,
+        offeredPrice: Number(document.getElementById("offeredPrice").value),
+        workerType: document.getElementById("workerType").value
+    };
+
+    try {
+        const response = await fetch(
+            window.AGROFARMING_API_BASE + "/api/jobs/create",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(jobData)
+            }
+        );
+
+        const result = await response.json();
+        alert(result.message);
+
+        if (response.ok) {
+            this.reset();
+        }
+
+    } catch (error) {
+        alert("Unable to connect to server.");
+    }
+});
+</script>
+
+    <script src="i18n.js"></script>
+</body>
+</html>

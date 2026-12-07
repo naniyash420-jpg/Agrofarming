@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Farmer Registration - AgroFarming</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="api-base.js"></script>
+</head>
+<body>
+
+    <h1>🌾 AgroFarming</h1>
+    <h2>Farmer Registration</h2>
+
+    <form id="farmerRegisterForm">
+        <label>Full Name:</label><br>
+        <input type="text" placeholder="Enter your name" required>
+        <br><br>
+
+        <label>Mobile Number:</label><br>
+        <input type="tel" inputmode="numeric" autocomplete="tel"
+               pattern="[0-9]{10}" maxlength="10"
+               title="Enter your 10-digit mobile number"
+               placeholder="Enter 10-digit mobile number" required>
+        <br><br>
+
+        <label>Village:</label><br>
+        <input type="text" placeholder="Enter village" required>
+        <br><br>
+
+        <label>Land Area:</label><br>
+        <input type="text" placeholder="Enter land area" required>
+        <br><br>
+
+        <label>Crop Type:</label><br>
+        <input type="text" placeholder="Enter crop name" required>
+        <br><br>
+
+        <label>Password:</label><br>
+        <input type="password" placeholder="Create password" required>
+        <br><br>
+
+        <button type="submit">Register</button>
+    </form>
+    <p id="registerMessage" role="status" aria-live="polite"></p>
+
+    <script>
+    document.getElementById("farmerRegisterForm")
+    .addEventListener("submit", async function(e) {
+        e.preventDefault();
+
+        const inputs = this.querySelectorAll("input");
+        const registerMessage = document.getElementById("registerMessage");
+        const submitButton = this.querySelector('button[type="submit"]');
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+        const farmerData = {
+            name: inputs[0].value.trim(),
+            mobile: inputs[1].value,
+            village: inputs[2].value.trim(),
+            landArea: inputs[3].value.trim(),
+            cropType: inputs[4].value.trim(),
+            password: inputs[5].value
+        };
+
+        submitButton.disabled = true;
+        submitButton.textContent = "Registering...";
+        registerMessage.textContent = "";
+
+        try {
+            const response = await fetch(
+                window.AGROFARMING_API_BASE + "/api/farmers/register",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(farmerData),
+                    signal: controller.signal
+                }
+            );
+
+            const contentType = response.headers.get("content-type") || "";
+            if (!/\bjson\b/i.test(contentType)) {
+                registerMessage.textContent = response.status === 404
+                    ? "Registration API route not found. Restart the AgroFarming backend."
+                    : `Server returned an unexpected response (HTTP ${response.status}).`;
+                return;
+            }
+
+            const result = await response.json();
+            registerMessage.textContent = result.message || (
+                response.ok ? "Registration successful." : "Registration failed."
+            );
+
+            if (response.ok) {
+                this.reset();
+            }
+
+        } catch (error) {
+            registerMessage.textContent = error.name === "AbortError"
+                ? "Registration timed out. Check that the backend and database are running."
+                : "Unable to connect to server. Please try again.";
+        } finally {
+            clearTimeout(timeoutId);
+            submitButton.disabled = false;
+            submitButton.textContent = "Register";
+        }
+    });
+    </script>
+
+    <script src="i18n.js"></script>
+</body>
+</html>

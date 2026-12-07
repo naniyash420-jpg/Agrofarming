@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nearby Pesticide Shops - AgroFarming</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="api-base.js"></script>
+</head>
+<body>
+    <h1>AgroFarming</h1>
+    <h2>Same-Day Pesticide Delivery</h2>
+    <p><a href="farmer-dashboard.html">Farmer dashboard</a></p>
+
+    <section>
+        <label for="villageSearch">Village fallback:</label>
+        <input id="villageSearch" required>
+        <button id="useLocation" type="button">Use my location (within 100 km)</button>
+        <button id="searchShops" type="button">Search by village</button>
+        <p id="shopsMessage" role="status" aria-live="polite"></p>
+        <div id="shopsList"></div>
+    </section>
+
+    <section>
+        <h3>My pesticide orders</h3>
+        <p>Orders can be cancelled until the delivery person picks them up.</p>
+        <button id="refreshOrders" type="button">Refresh order tracking</button>
+        <p id="ordersMessage" role="status" aria-live="polite"></p>
+        <div id="ordersList"></div>
+    </section>
+
+    <script>
+    const farmerId = localStorage.getItem("farmerId");
+    const villageSearch = document.getElementById("villageSearch");
+    const shopsMessage = document.getElementById("shopsMessage");
+    const shopsList = document.getElementById("shopsList");
+    const ordersMessage = document.getElementById("ordersMessage");
+    const ordersList = document.getElementById("ordersList");
+    let farmerLocation = null;
+    const statusLabels = {
+        Pending: "Waiting for shop confirmation",
+        Confirmed: "Shop confirmed same-day delivery",
+        PickedUp: "Picked up by delivery person",
+        Delivered: "Delivered",
+        Declined: "Declined by shop",
+        Cancelled: "Cancelled by farmer"
+    };
+
+    if (!farmerId) {
+        window.location.href = window.AgroI18n.localizeUrl("farmer-login.html");
+    }
+
+    async function readJson(response) {
+        const contentType = response.headers.get("content-type") || "";
+        if (!/\bjson\b/i.test(contentType)) {
+            throw new Error(`Unexpected server response (HTTP ${response.status}).`);
+        }
+        return response.json();
+    }
+
+    async function loadShops() {
+        const village = villageSearch.value.trim();
+        if (!farmerLocation && !village) {
+            shopsMessage.textContent = "Enter your village to find nearby shops.";
+            return;
+        }
+
+        shopsMessage.textContent = farmerLocation
+            ? "Finding same-day shops within 100 km..."
+            : "Finding same-day shops in your village...";
+        shopsList.replaceChildren();
+        try {
+            const search = farmerLocation
+                ? `latitude=${encodeURIComponent(farmerLocation.latitude)}&longitude=${encodeURIComponent(farmerLocation.longitude)}`
+                : `village=${encodeURIComponent(village)}`;
+            const response = await fetch(
+                `${window.AGROFARMING_API_BASE}/api/shops/nearby?${search}`
+            );
+            const shops = await readJson(response);
+            if (!response.ok) {
+                throw new Error(shops.message || "Unable to find shops.");
+            }
+            if (shops.length === 0) {
+                shopsMessage.textContent = farmerLocation
+                    ? "No same-day delivery shops with GPS locations found within 100 km."
+                    : "No same-day delivery shops found in this village.";
+                return;
+            }
+
+            shopsMessage.textContent = farmerLocation
+                ? "Nearby shops are sorted by distance."
+                : "Showing shops in your village.";
+            shops.forEach(shop => {
+                const card = document.createElement("div");
+                const name = document.createElement("h3");
+                const address = document.createElement("p");
+                const distance = document.createElement("p");
+                const phone = document.createElement("a");
+                name.textContent = shop.shopName;
+                address.textContent = `${shop.address}, ${shop.village}`;
+                if (Number.isFinite(shop.distanceKm)) {
+                    distance.textContent = `${shop.distanceKm} km away`;
+                }
+                phone.href = `tel:${shop.mobile}`;
+                phone.textContent = `Call shop: ${shop.mobile}`;
+                card.append(name, address);
+                if (distance.textContent) {
+                    card.appendChild(distance);
+                }
+                card.appendChild(phone);
+
+                if (shop.products.length === 0) {
+                    const noProducts = document.createElement("p");
+                    noProducts.textContent = "No pesticide products in stock.";
+                    card.appendChild(noProducts);
+                }
+
+                shop.products.forEach(product => {
+                    const productCard = document.createElement("div");
+                    const productName = document.createElement("h4");
+                    const details = document.createElement("p");
+                    const quantity = document.createElement("input");
+                    const orderButton = document.createElement("button");
+                    const orderMessage = document.createElement("p");
+                    productName.textContent = product.name;
+                    details.textContent = `${product.description || "Pesticide"} | ₹${Number(product.price).toLocaleString("en-IN")} | In stock: ${product.stock}`;
+                    quantity.type = "number";
+                    quantity.min = "1";
+                    quantity.max = String(product.stock);
+                    quantity.value = "1";
+                    quantity.setAttribute("aria-label", `Quantity for ${product.name}`);
+                    orderButton.type = "button";
+                    orderButton.textContent = "Request same-day delivery";
+                    orderButton.addEventListener("click", async () => {
+                        orderButton.disabled = true;
+                        orderMessage.textContent = "Sending order request...";
+                        try {
+                            const response = await fetch(window.AGROFARMING_API_BASE + "/api/orders", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                    farmerId,
+                                    productId: product._id,
+                                    quantity: Number(quantity.value)
+                                })
+                            });
+                            const result = await readJson(response);
+                            if (!response.ok) {
+                                throw new Error(result.message || "Unable to request delivery.");
+                            }
+                            orderMessage.textContent = result.message;
+                            await loadOrders();
+                        } catch (error) {
+                            orderMessage.textContent = error.message || "Unable to request delivery.";
+                        } finally {
+                            orderButton.disabled = false;
+                        }
+                    });
+                    productCard.append(productName, details, quantity, orderButton, orderMessage);
+                    card.appendChild(productCard);
+                });
+                shopsList.appendChild(card);
+            });
+        } catch (error) {
+            shopsMessage.textContent = error.message || "Unable to find shops.";
+        }
+    }
+
+    function getFarmerLocation() {
+        return new Promise(resolve => {
+            farmerLocation = null;
+            if (!navigator.geolocation) {
+                resolve(false);
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                position => {
+                    farmerLocation = {
+                        latitude: position.coords.latitude,
+                        longitude: position.coords.longitude
+                    };
+                    resolve(true);
+                },
+                () => resolve(false),
+                { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
+            );
+        });
+    }
+
+    async function loadOrders() {
+        ordersList.replaceChildren();
+        ordersMessage.textContent = "Loading orders...";
+        try {
+            const response = await fetch(
+                `${window.AGROFARMING_API_BASE}/api/orders/farmer/${encodeURIComponent(farmerId)}`
+            );
+            const orders = await readJson(response);
+            if (!response.ok) {
+                throw new Error(orders.message || "Unable to load orders.");
+            }
+            if (orders.length === 0) {
+                ordersMessage.textContent = "You haven't requested any pesticide deliveries yet.";
+                return;
+            }
+            ordersMessage.textContent = "";
+            orders.forEach(order => {
+                const card = document.createElement("div");
+                const product = document.createElement("h4");
+                const shop = document.createElement("p");
+                const total = document.createElement("p");
+                const status = document.createElement("p");
+                const tracking = document.createElement("ol");
+                product.textContent = order.productName;
+                shop.textContent = order.shopId
+                    ? `${order.shopId.shopName} (${order.shopId.village}) — ${order.shopId.mobile}`
+                    : "Shop details unavailable";
+                total.textContent = `Total: ₹${(order.unitPrice * order.quantity).toLocaleString("en-IN")} | Quantity: ${order.quantity}`;
+                status.textContent = `Order status: ${statusLabels[order.status] || order.status}`;
+
+                const statusHistory = Array.isArray(order.statusHistory) &&
+                    order.statusHistory.length
+                    ? order.statusHistory
+                    : [{
+                        status: order.status,
+                        updatedAt: order.updatedAt || order.createdAt
+                    }];
+                statusHistory.forEach(update => {
+                    const item = document.createElement("li");
+                    const time = update.updatedAt
+                        ? new Date(update.updatedAt).toLocaleString()
+                        : "";
+                    const label = statusLabels[update.status] || update.status;
+                    item.textContent = time
+                        ? `${label} — ${time}`
+                        : label;
+                    tracking.appendChild(item);
+                });
+                card.append(product, shop, total, status, tracking);
+
+                if (["Pending", "Confirmed"].includes(order.status)) {
+                    const cancel = document.createElement("button");
+                    cancel.type = "button";
+                    cancel.textContent = "Cancel order (available before pickup)";
+                    cancel.addEventListener("click", async () => {
+                        cancel.disabled = true;
+                        ordersMessage.textContent = "Cancelling order...";
+                        try {
+                            const cancelResponse = await fetch(
+                                `${window.AGROFARMING_API_BASE}/api/orders/${encodeURIComponent(order._id)}/cancel`,
+                                {
+                                    method: "PATCH",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ farmerId })
+                                }
+                            );
+                            const result = await readJson(cancelResponse);
+                            if (!cancelResponse.ok) {
+                                throw new Error(result.message || "Unable to cancel order.");
+                            }
+                            ordersMessage.textContent = result.message;
+                            await loadOrders();
+                        } catch (error) {
+                            ordersMessage.textContent =
+                                error.message || "Unable to cancel order.";
+                            cancel.disabled = false;
+                        }
+                    });
+                    card.appendChild(cancel);
+                } else if (["PickedUp", "Delivered"].includes(order.status)) {
+                    const cancellation = document.createElement("p");
+                    cancellation.textContent =
+                        "Cancellation is unavailable after pickup.";
+                    card.appendChild(cancellation);
+                }
+                ordersList.appendChild(card);
+            });
+        } catch (error) {
+            ordersMessage.textContent = error.message || "Unable to load orders.";
+        }
+    }
+
+    document.getElementById("useLocation").addEventListener("click", async () => {
+        shopsMessage.textContent = "Getting your location...";
+        if (await getFarmerLocation()) {
+            await loadShops();
+        } else {
+            shopsMessage.textContent =
+                "Could not access GPS. Search by village instead.";
+        }
+    });
+    document.getElementById("searchShops").addEventListener("click", () => {
+        farmerLocation = null;
+        loadShops();
+    });
+    document.getElementById("refreshOrders").addEventListener("click", loadOrders);
+    villageSearch.addEventListener("keydown", event => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            farmerLocation = null;
+            loadShops();
+        }
+    });
+
+    if (farmerId) {
+        fetch(`${window.AGROFARMING_API_BASE}/api/farmers/${encodeURIComponent(farmerId)}`)
+            .then(readJson)
+            .then(async farmer => {
+                villageSearch.value = farmer.village || "";
+                await getFarmerLocation();
+                return Promise.all([loadShops(), loadOrders()]);
+            })
+            .catch(error => {
+                shopsMessage.textContent = error.message || "Unable to load your village.";
+            });
+    }
+    </script>
+    <script src="i18n.js"></script>
+</body>
+</html>

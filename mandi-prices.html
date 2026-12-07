@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mandi Prices - AgroFarming</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .market-layout { max-width: 900px; margin: 20px auto; }
+        .market-layout form { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 12px; align-items: end; }
+        .market-layout form label { text-align: left; }
+        .market-layout form button { margin: 8px 0 0; }
+        .market-status { max-width: 900px; margin: 12px auto; }
+        .price-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; max-width: 900px; margin: 12px auto; }
+        .price-summary[hidden], .chart-card[hidden] { display: none; }
+        .price-summary div { background: white; border-radius: 12px; padding: 18px; box-shadow: 0 3px 12px #00000015; }
+        .chart-card { max-width: 900px; height: 380px; }
+        canvas { width: 100%; height: 320px; display: block; }
+        @media (max-width: 650px) {
+            .market-layout form, .price-summary { grid-template-columns: 1fr; }
+        }
+    </style>
+    <script src="api-base.js"></script>
+</head>
+<body>
+    <h1>AgroFarming</h1>
+    <h2>Mandi Prices</h2>
+
+    <div class="market-layout">
+        <form id="priceFilters">
+            <label>Category
+                <select id="category">
+                    <option value="vegetables">Vegetables</option>
+                    <option value="fruits">Fruits</option>
+                    <option value="grains">Grains</option>
+                </select>
+            </label>
+            <label>Commodity
+                <select id="commodity">
+                    <option>Potato</option>
+                    <option>Onion</option>
+                    <option>Tomato</option>
+                    <option>Brinjal</option>
+                    <option>Cabbage</option>
+                    <option>Cauliflower</option>
+                </select>
+            </label>
+            <label>State
+                <select id="state">
+                    <option value="">All States</option>
+                    <option>Andhra Pradesh</option>
+                    <option>Karnataka</option>
+                    <option>Kerala</option>
+                    <option>Maharashtra</option>
+                    <option>Punjab</option>
+                    <option>Tamil Nadu</option>
+                    <option>Telangana</option>
+                </select>
+            </label>
+            <button type="submit">Refresh prices</button>
+        </form>
+    </div>
+
+    <p id="marketStatus" class="market-status" role="status" aria-live="polite">Loading mandi prices...</p>
+
+    <section id="priceSummary" class="price-summary" hidden>
+        <div><strong>Current modal price</strong><p id="modalPrice">-</p></div>
+        <div><strong>30-day low</strong><p id="lowPrice">-</p></div>
+        <div><strong>30-day high</strong><p id="highPrice">-</p></div>
+    </section>
+
+    <div class="chart-card" hidden id="chartCard">
+        <h3>One-month modal price trend</h3>
+        <canvas id="priceChart" aria-label="Mandi modal price line chart"></canvas>
+    </div>
+
+    <p><a href="farmer-dashboard.html">Back to dashboard</a></p>
+
+    <script>
+    const filters = document.getElementById("priceFilters");
+    const statusMessage = document.getElementById("marketStatus");
+    const summary = document.getElementById("priceSummary");
+    const chartCard = document.getElementById("chartCard");
+    const canvas = document.getElementById("priceChart");
+    const categorySelect = document.getElementById("category");
+    const commoditySelect = document.getElementById("commodity");
+
+    const categoryCommodities = {
+        vegetables: ["Potato", "Onion", "Tomato", "Brinjal", "Cabbage", "Cauliflower"],
+        fruits: ["Mango", "Banana", "Apple", "Orange", "Grapes", "Papaya"],
+        grains: ["Wheat", "Rice", "Maize"]
+    };
+
+    function updateCategoryCommodities() {
+        commoditySelect.replaceChildren();
+        categoryCommodities[categorySelect.value].forEach(name => {
+            const option = document.createElement("option");
+            option.textContent = name;
+            commoditySelect.appendChild(option);
+        });
+    }
+
+    categorySelect.addEventListener("change", () => {
+        updateCategoryCommodities();
+        loadPrices();
+    });
+
+    function formatRupees(value, unit) {
+        return "₹" + Number(value).toLocaleString("en-IN", {
+            minimumFractionDigits: unit === "kg" ? 2 : 0,
+            maximumFractionDigits: 2
+        }) + " / " + unit;
+    }
+
+    function drawChart(history) {
+        const context = canvas.getContext("2d");
+        const rect = canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        context.scale(dpr, dpr);
+        context.clearRect(0, 0, rect.width, rect.height);
+
+        if (!history.length) return;
+        const width = rect.width;
+        const height = rect.height;
+        const padding = { top: 20, right: 20, bottom: 45, left: 65 };
+        const plotWidth = width - padding.left - padding.right;
+        const plotHeight = height - padding.top - padding.bottom;
+        const prices = history.map(point => point.modalPrice);
+        const min = Math.floor(Math.min(...prices) * 0.95);
+        const max = Math.ceil(Math.max(...prices) * 1.05);
+        const range = max - min || 1;
+        const x = index => padding.left + (history.length === 1 ? plotWidth / 2 : index * plotWidth / (history.length - 1));
+        const y = price => padding.top + (max - price) * plotHeight / range;
+
+        context.strokeStyle = "#d9e3d5";
+        context.fillStyle = "#607064";
+        context.font = "12px Arial";
+        context.textAlign = "right";
+        for (let index = 0; index <= 4; index++) {
+            const value = min + range * index / 4;
+            const lineY = y(value);
+            context.beginPath();
+            context.moveTo(padding.left, lineY);
+            context.lineTo(width - padding.right, lineY);
+            context.stroke();
+            context.fillText("₹" + Number(value).toLocaleString("en-IN", {
+                maximumFractionDigits: 2
+            }), padding.left - 8, lineY + 4);
+        }
+
+        context.beginPath();
+        history.forEach((point, index) => {
+            if (index === 0) context.moveTo(x(index), y(point.modalPrice));
+            else context.lineTo(x(index), y(point.modalPrice));
+        });
+        context.strokeStyle = "#2e7d32";
+        context.lineWidth = 3;
+        context.stroke();
+
+        context.fillStyle = "#2e7d32";
+        history.forEach((point, index) => {
+            if (index % Math.ceil(history.length / 6) === 0 || index === history.length - 1) {
+                context.beginPath();
+                context.arc(x(index), y(point.modalPrice), 4, 0, Math.PI * 2);
+                context.fill();
+            }
+        });
+
+        context.fillStyle = "#607064";
+        context.textAlign = "center";
+        history.forEach((point, index) => {
+            if (index % Math.ceil(history.length / 6) === 0 || index === history.length - 1) {
+                const date = new Date(point.date + "T00:00:00");
+                context.fillText(date.toLocaleDateString("en-IN", { day: "numeric", month: "short" }),
+                    x(index), height - 15);
+            }
+        });
+    }
+
+    async function loadPrices() {
+        statusMessage.textContent = "Loading mandi prices...";
+        summary.hidden = true;
+        chartCard.hidden = true;
+        const params = new URLSearchParams({
+            commodity: document.getElementById("commodity").value,
+            state: document.getElementById("state").value
+        });
+
+        try {
+            const response = await fetch(window.AGROFARMING_API_BASE + "/api/mandi/prices?" + params);
+            const contentType = response.headers.get("content-type") || "";
+            if (!/\bjson\b/i.test(contentType)) throw new Error("The backend returned an invalid mandi response.");
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || "Unable to load mandi prices.");
+
+            const history = data.history || [];
+            if (!history.length) throw new Error("No price history is available.");
+            const prices = history.map(point => point.modalPrice);
+            document.getElementById("modalPrice").textContent = formatRupees(data.current.modalPrice, data.unit);
+            document.getElementById("lowPrice").textContent = formatRupees(Math.min(...prices), data.unit);
+            document.getElementById("highPrice").textContent = formatRupees(Math.max(...prices), data.unit);
+            if (!data.live) throw new Error("The price service did not return live mandi data.");
+            statusMessage.textContent = `Live prices from ${data.source} | Updated ${new Date(data.updatedAt).toLocaleString("en-IN")}`;
+            summary.hidden = false;
+            chartCard.hidden = false;
+            requestAnimationFrame(() => drawChart(history));
+        } catch (error) {
+            statusMessage.textContent = error.message;
+        }
+    }
+
+    filters.addEventListener("submit", event => {
+        event.preventDefault();
+        loadPrices();
+    });
+    window.addEventListener("resize", () => {
+        if (!chartCard.hidden) loadPrices();
+    });
+    loadPrices();
+    </script>
+    <script src="i18n.js"></script>
+</body>
+</html>

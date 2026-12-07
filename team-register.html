@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Team Registration - AgroFarming</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="api-base.js"></script>
+</head>
+<body>
+
+    <h1>🌾 AgroFarming</h1>
+    <h2>Worker Team Registration</h2>
+    <p>Register a team account to see jobs marked Team or Both.</p>
+    <p>Use a mobile number that is not already registered to another worker account.</p>
+
+    <form id="teamRegisterForm">
+        <label for="teamName">Team Name:</label><br>
+        <input type="text" id="teamName" placeholder="Enter your team name" required>
+        <br><br>
+
+        <label for="mobile">Team Leader Mobile Number:</label><br>
+        <input type="tel" id="mobile" placeholder="Enter team leader mobile number" required>
+        <br><br>
+
+        <label for="village">Village:</label><br>
+        <input type="text" id="village" placeholder="Enter village" required>
+        <br><br>
+
+        <label for="workType">Work Type:</label><br>
+        <select id="workType" required>
+            <option value="">Select work</option>
+            <option>Farming</option>
+            <option>Harvesting</option>
+            <option>Tractor Driving</option>
+            <option>Planting</option>
+            <option>Spraying</option>
+            <option>Other</option>
+        </select>
+        <br><br>
+
+        <label for="password">Password:</label><br>
+        <input type="password" id="password" placeholder="Create password" required>
+        <br><br>
+
+        <button type="submit">Register Team</button>
+    </form>
+
+    <p id="registerMessage" role="status" aria-live="polite"></p>
+    <p>Registering as an individual? <a href="worker-register.html">Individual Registration</a></p>
+    <p><a href="worker-login.html">Back to Worker Login</a></p>
+
+    <script>
+    const form = document.getElementById("teamRegisterForm");
+    const registerMessage = document.getElementById("registerMessage");
+    const submitButton = form.querySelector('button[type="submit"]');
+
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+        submitButton.disabled = true;
+        submitButton.textContent = "Registering...";
+        registerMessage.textContent = "";
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+        try {
+            const response = await fetch(window.AGROFARMING_API_BASE + "/api/workers/register", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                signal: controller.signal,
+                body: JSON.stringify({
+                    name: document.getElementById("teamName").value,
+                    mobile: document.getElementById("mobile").value,
+                    village: document.getElementById("village").value,
+                    workType: document.getElementById("workType").value,
+                    workerType: "Team",
+                    password: document.getElementById("password").value
+                })
+            });
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.message || "Team registration failed.");
+            }
+
+            registerMessage.textContent = result.message || "Team account registered.";
+            form.reset();
+        } catch (error) {
+            registerMessage.textContent = error.name === "AbortError"
+                ? "Registration timed out. Check that the backend is running."
+                : error.message || "Unable to connect to the server.";
+        } finally {
+            clearTimeout(timeoutId);
+            submitButton.disabled = false;
+            submitButton.textContent = "Register Team";
+        }
+    });
+    </script>
+
+    <script src="i18n.js"></script>
+</body>
+</html>

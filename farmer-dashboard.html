@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Farmer Dashboard - AgroFarming</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .dashboard-feature-image { display: block; width: 100%; max-width: 220px; height: 82px; object-fit: contain; margin: 0 auto 10px; }
+        .dashboard-feature-card p { margin: 6px 0; }
+        .dashboard-feature-card a + a { margin-left: 8px; }
+    </style>
+    <script src="api-base.js"></script>
+</head>
+<body>
+
+    <h1>🌾 AgroFarming</h1>
+    <h2>Farmer Dashboard</h2>
+
+    <h3>Welcome Farmer!</h3>
+
+    <div class="dashboard-feature-card">
+        <img class="dashboard-feature-image" src="assets/dashboard/mandi-prices.svg" alt="" aria-hidden="true">
+        <h3>Live Mandi Prices</h3>
+        <p>Check current crop prices and a one-month price trend.</p>
+        <a href="mandi-prices.html">View Mandi Prices</a>
+    </div>
+
+    <div class="dashboard-feature-card">
+        <img class="dashboard-feature-image" src="assets/dashboard/crop-doctor.svg" alt="" aria-hidden="true">
+        <h3>AI Crop Doctor</h3>
+        <p>Describe crop symptoms or share a plant photo for cautious AI guidance.</p>
+        <a href="crop-doctor.html">Check Crop Health</a>
+    </div>
+
+    <div class="dashboard-feature-card">
+        <img class="dashboard-feature-image" src="assets/dashboard/pesticides.svg" alt="" aria-hidden="true">
+        <h3>Buy Pesticides</h3>
+        <p>Find same-day pesticide delivery within 100 km, or by village if GPS is unavailable.</p>
+        <a href="pesticides.html">Browse nearby pesticide shops</a>
+    </div>
+
+    <div class="dashboard-feature-card">
+        <img class="dashboard-feature-image" src="assets/dashboard/workers.svg" alt="" aria-hidden="true">
+        <h3>Book Agricultural Workers</h3>
+        <p>Find individual workers or complete teams.</p>
+        <a href="post-job.html">Post an Agricultural Job</a>
+        <a href="booking-type.html">Book Workers</a>
+    </div>
+
+    <hr>
+
+    <div>
+        <h3>My Work Requests</h3>
+        <p>View your posted agricultural jobs.</p>
+        <button id="viewRequests" type="button">View Requests</button>
+        <p id="requestsMessage" role="status" aria-live="polite"></p>
+        <div id="requestsList"></div>
+    </div>
+
+    <script>
+    const viewRequestsButton = document.getElementById("viewRequests");
+    const requestsMessage = document.getElementById("requestsMessage");
+    const requestsList = document.getElementById("requestsList");
+
+    async function readJson(response) {
+        const contentType = response.headers.get("content-type") || "";
+        if (!/\bjson\b/i.test(contentType)) {
+            throw new Error(`Server returned an unexpected response (HTTP ${response.status}).`);
+        }
+        return response.json();
+    }
+
+    viewRequestsButton.addEventListener("click", async () => {
+        const farmerId = localStorage.getItem("farmerId");
+        if (!farmerId) {
+            window.location.href = window.AgroI18n.localizeUrl("farmer-login.html");
+            return;
+        }
+
+        viewRequestsButton.disabled = true;
+        requestsMessage.textContent = "Loading your requests...";
+        requestsList.replaceChildren();
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+        try {
+            const response = await fetch(
+                `${window.AGROFARMING_API_BASE}/api/jobs/farmer/${encodeURIComponent(farmerId)}`,
+                { signal: controller.signal }
+            );
+            const jobs = await readJson(response);
+
+            if (!response.ok) {
+                throw new Error(jobs.message || "Unable to load your requests.");
+            }
+            if (!Array.isArray(jobs)) {
+                throw new Error("The server returned an invalid requests response.");
+            }
+            if (jobs.length === 0) {
+                requestsMessage.textContent = "You haven't posted any work requests yet.";
+                return;
+            }
+
+            requestsMessage.textContent = "";
+            jobs.forEach(job => {
+                const card = document.createElement("div");
+                const title = document.createElement("h4");
+                const description = document.createElement("p");
+                const village = document.createElement("p");
+                const workDate = document.createElement("p");
+                const price = document.createElement("p");
+                const workerType = document.createElement("p");
+                const status = document.createElement("p");
+
+                title.textContent = job.workTitle;
+                description.textContent = job.description;
+                village.textContent = `Village: ${job.village}`;
+                workDate.textContent = `Work Date: ${formatWorkDate(job.workDate)}`;
+                price.textContent = `Offered Price: ₹${Number(job.offeredPrice).toLocaleString("en-IN")}`;
+                workerType.textContent = `Worker Type: ${job.workerType}`;
+                status.textContent = `Status: ${job.status}`;
+                card.append(title, description, village, workDate, price, workerType, status);
+
+                if (job.acceptedBy) {
+                    if (job.acceptedBy.name) {
+                        const worker = document.createElement("p");
+                        worker.textContent = `Accepted by: ${job.acceptedBy.name}`;
+                        card.appendChild(worker);
+                    }
+
+                    const workerMobile = document.createElement("p");
+                    workerMobile.textContent = job.acceptedBy.mobile
+                        ? `Worker mobile: ${job.acceptedBy.mobile}`
+                        : "Worker mobile: unavailable";
+                    card.appendChild(workerMobile);
+
+                    if (job.acceptedBy.mobile) {
+                        const callWorker = document.createElement("a");
+                        callWorker.href = `tel:${job.acceptedBy.mobile}`;
+                        callWorker.textContent = "Call worker";
+
+                        card.appendChild(callWorker);
+                    }
+                }
+
+                requestsList.appendChild(card);
+            });
+        } catch (error) {
+            requestsMessage.textContent = error.name === "AbortError"
+                ? "Loading requests timed out. Check that the backend is running."
+                : error.message || "Unable to load your requests.";
+        } finally {
+            clearTimeout(timeoutId);
+            viewRequestsButton.disabled = false;
+        }
+    });
+
+    function formatWorkDate(value) {
+        if (!value) {
+            return "Not specified";
+        }
+
+        const [year, month, day] = value.slice(0, 10).split("-").map(Number);
+        const date = new Date(year, month - 1, day);
+        return Number.isNaN(date.getTime())
+            ? "Not specified"
+            : date.toLocaleDateString();
+    }
+    </script>
+
+    <script src="i18n.js"></script>
+</body>
+</html>

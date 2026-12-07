@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Worker Dashboard - AgroFarming</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="api-base.js"></script>
+</head>
+<body>
+
+    <h1>🌾 AgroFarming</h1>
+    <h2>Worker Dashboard</h2>
+    <p id="workerIdentity" role="status"></p>
+    <p>
+        Need Team jobs?
+        <a href="team-register.html">Register a Team account</a>, then sign in with it.
+    </p>
+    <h3>Available Agricultural Jobs</h3>
+    <button id="refreshJobs" type="button">Refresh Jobs</button>
+    <p id="jobsMessage" role="status" aria-live="polite">Loading jobs...</p>
+    <div id="jobsList"></div>
+
+    <script>
+    const jobsList = document.getElementById("jobsList");
+    const jobsMessage = document.getElementById("jobsMessage");
+    const refreshJobsButton = document.getElementById("refreshJobs");
+    const workerId = localStorage.getItem("workerId");
+    const workerIdentity = document.getElementById("workerIdentity");
+    const workerName = localStorage.getItem("workerName");
+    const workerType = localStorage.getItem("workerType");
+
+    if (workerType) {
+        workerIdentity.textContent = `Signed in as ${workerName || "Worker"} (${workerType})`;
+    }
+
+    async function readJson(response) {
+        const contentType = response.headers.get("content-type") || "";
+        if (!/\bjson\b/i.test(contentType)) {
+            throw new Error(`Server returned an unexpected response (HTTP ${response.status}).`);
+        }
+        return response.json();
+    }
+
+    function createJobCard(job) {
+        const card = document.createElement("div");
+        const title = document.createElement("h3");
+        const description = document.createElement("p");
+        const village = document.createElement("p");
+        const workDate = document.createElement("p");
+        const price = document.createElement("p");
+        const workerType = document.createElement("p");
+        const actions = document.createElement("div");
+        const acceptButton = document.createElement("button");
+        const rejectButton = document.createElement("button");
+
+        title.textContent = job.workTitle;
+        description.textContent = job.description;
+        village.textContent = `Village: ${job.village}`;
+        workDate.textContent = `Work Date: ${formatWorkDate(job.workDate)}`;
+        price.textContent = `Offered Price: ₹${Number(job.offeredPrice).toLocaleString("en-IN")}`;
+        workerType.textContent = `Worker Type: ${job.workerType}`;
+        acceptButton.type = "button";
+        acceptButton.textContent = "Accept Price";
+        rejectButton.type = "button";
+        rejectButton.textContent = "Reject Price";
+
+        acceptButton.addEventListener("click", () => updateJob(job._id, "accept", card));
+        rejectButton.addEventListener("click", () => updateJob(job._id, "reject", card));
+
+        actions.append(acceptButton, rejectButton);
+        card.append(title, description, village, workDate, price, workerType, actions);
+        return card;
+    }
+
+    function formatWorkDate(value) {
+        if (!value) {
+            return "Not specified";
+        }
+
+        const [year, month, day] = value.slice(0, 10).split("-").map(Number);
+        const date = new Date(year, month - 1, day);
+        return Number.isNaN(date.getTime())
+            ? "Not specified"
+            : date.toLocaleDateString();
+    }
+
+    async function loadJobs() {
+        if (!workerId) {
+            window.location.href = window.AgroI18n.localizeUrl("worker-login.html");
+            return;
+        }
+
+        refreshJobsButton.disabled = true;
+        jobsList.replaceChildren();
+        jobsMessage.textContent = "Loading jobs...";
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+        try {
+            const response = await fetch(
+                `${window.AGROFARMING_API_BASE}/api/jobs/all?workerId=${encodeURIComponent(workerId)}`,
+                { signal: controller.signal }
+            );
+            const jobs = await readJson(response);
+
+            if (!response.ok) {
+                throw new Error(jobs.message || "Unable to load jobs.");
+            }
+            if (!Array.isArray(jobs)) {
+                throw new Error("The server returned an invalid jobs response.");
+            }
+
+            jobsList.replaceChildren();
+            if (jobs.length === 0) {
+                jobsMessage.textContent = "No jobs match your worker type right now. Jobs for another type or already accepted are not shown. Ask the farmer to choose your type or Both.";
+                return;
+            }
+
+            jobsMessage.textContent = "";
+            jobs.forEach(job => jobsList.appendChild(createJobCard(job)));
+        } catch (error) {
+            jobsMessage.textContent = error.name === "AbortError"
+                ? "Loading jobs timed out. Check that the backend is running."
+                : error.message || "Unable to load jobs.";
+        } finally {
+            clearTimeout(timeoutId);
+            refreshJobsButton.disabled = false;
+        }
+    }
+
+    async function updateJob(jobId, action, card) {
+        const buttons = card.querySelectorAll("button");
+        buttons.forEach(button => { button.disabled = true; });
+        jobsMessage.textContent = "";
+
+        try {
+            const response = await fetch(
+                `${window.AGROFARMING_API_BASE}/api/jobs/${encodeURIComponent(jobId)}/${action}`,
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ workerId })
+                }
+            );
+            const result = await readJson(response);
+
+            if (!response.ok) {
+                throw new Error(result.message || `Unable to ${action} this job.`);
+            }
+
+            card.remove();
+            jobsMessage.textContent = result.message;
+            if (!jobsList.children.length) {
+                jobsMessage.textContent += " No other available jobs.";
+            }
+        } catch (error) {
+            jobsMessage.textContent = error.message || `Unable to ${action} this job.`;
+            buttons.forEach(button => { button.disabled = false; });
+        }
+    }
+
+    refreshJobsButton.addEventListener("click", loadJobs);
+    loadJobs();
+    </script>
+
+    <script src="i18n.js"></script>
+</body>
+</html>

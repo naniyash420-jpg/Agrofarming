@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Worker Login - AgroFarming</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="api-base.js"></script>
+</head>
+<body>
+
+    <h1>🌾 AgroFarming</h1>
+    <h2>Worker Login</h2>
+
+    <form id="workerLoginForm">
+        <label>Mobile Number:</label><br>
+        <input type="tel" id="mobile"
+               placeholder="Enter mobile number" required>
+        <br><br>
+
+        <label>Password:</label><br>
+        <input type="password" id="password"
+               placeholder="Enter password" required>
+        <br><br>
+
+        <button type="submit">Login</button>
+    </form>
+
+    <p><a href="forgot-password.html?role=worker">Forgot password?</a></p>
+
+    <p id="loginMessage" role="status" aria-live="polite"></p>
+
+    <p>Register as an individual: <a href="worker-register.html">Individual Registration</a></p>
+    <p>Register a team: <a href="team-register.html">Team Registration</a></p>
+
+    <script>
+    document.getElementById("workerLoginForm")
+    .addEventListener("submit", async function(e) {
+        e.preventDefault();
+
+        const mobile = document.getElementById("mobile").value;
+        const password = document.getElementById("password").value;
+        const submitButton = this.querySelector('button[type="submit"]');
+        const loginMessage = document.getElementById("loginMessage");
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+        submitButton.disabled = true;
+        submitButton.textContent = "Logging in...";
+        loginMessage.textContent = "";
+
+        try {
+            const response = await fetch(
+                window.AGROFARMING_API_BASE + "/api/workers/login",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ mobile, password }),
+                    signal: controller.signal
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                loginMessage.textContent = result.message || "Login failed.";
+                return;
+            }
+
+            if (!result.worker || !result.worker.id) {
+                loginMessage.textContent = "The server returned an invalid login response.";
+                return;
+            }
+
+            localStorage.setItem("workerId", result.worker.id);
+            localStorage.setItem("workerName", result.worker.name);
+            localStorage.setItem("workerType", result.worker.workerType);
+            window.location.href = window.AgroI18n.localizeUrl("worker-dashboard.html");
+
+        } catch (error) {
+            loginMessage.textContent = error.name === "AbortError"
+                ? "Login timed out. Check that the backend and database are running."
+                : "Unable to connect to server.";
+        } finally {
+            clearTimeout(timeoutId);
+            submitButton.disabled = false;
+            submitButton.textContent = "Login";
+        }
+    });
+    </script>
+
+    <script src="i18n.js"></script>
+</body>
+</html>
