@@ -17,8 +17,9 @@ export default function HomeScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
   const hostUri = Constants.expoConfig?.hostUri;
-  const host = hostUri?.split(':')[0] || 'localhost';
-  const siteUrl = process.env.EXPO_PUBLIC_SITE_URL || `http://${host}:5000/`;
+  const host = hostUri?.split(':')[0];
+  const siteUrl = process.env.EXPO_PUBLIC_SITE_URL ||
+    (__DEV__ && host ? `http://${host}:5000/` : 'https://agrofarming.onrender.com/');
 
   const retryLoading = useCallback(() => {
     setHasError(false);
